@@ -110,6 +110,8 @@ struct probe_t {
     /* The local address which was used */
     struct sockaddr_storage local_addr;
 
+    /*  The Type of Service used when sending this probe  */
+    int tos_sent;
 
     /*  Platform specific probe tracking  */
     struct probe_platform_t platform;
@@ -172,7 +174,8 @@ void respond_to_probe(
     const struct sockaddr_storage *remote_addr,
     unsigned int round_trip_us,
     int mpls_count,
-    const struct mpls_label_t *mpls);
+    const struct mpls_label_t *mpls,
+    int tos);
 
 int decode_address_string(
     int ip_version,

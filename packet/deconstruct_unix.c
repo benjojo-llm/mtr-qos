@@ -41,7 +41,8 @@ void find_and_receive_probe(
     int icmp_id,
     int icmp_sequence,
     int mpls_count,
-    struct mpls_label_t *mpls)
+    struct mpls_label_t *mpls,
+    int tos)
 {
     struct probe_t *probe;
 
@@ -51,7 +52,7 @@ void find_and_receive_probe(
     }
 
     receive_probe(net_state, probe, icmp_type,
-                  remote_addr, timestamp, mpls_count, mpls);
+                  remote_addr, timestamp, mpls_count, mpls, tos);
 }
 
 /*
@@ -71,7 +72,8 @@ void handle_inner_udp_packet(
     int udp_length,
     struct timeval *timestamp,
     int mpls_count,
-    struct mpls_label_t *mpls)
+    struct mpls_label_t *mpls,
+    int tos)
 {
     struct probe_t *probe;
 
@@ -121,7 +123,7 @@ void handle_inner_udp_packet(
 
     /* probe is not null */
     receive_probe(net_state, probe, icmp_result,
-                      remote_addr, timestamp, mpls_count, mpls);
+                      remote_addr, timestamp, mpls_count, mpls, tos);
 }
 
 void handle_error_queue_packet(
@@ -135,12 +137,12 @@ void handle_error_queue_packet(
 {
     if (proto == IPPROTO_UDP) {
         handle_inner_udp_packet(net_state, remote_addr, ICMP_TIME_EXCEEDED, 0, NULL,
-                (struct UDPHeader *)packet, packet_length, timestamp, 0, NULL);
+                (struct UDPHeader *)packet, packet_length, timestamp, 0, NULL, 0);
     } else if (proto == IPPROTO_ICMP || proto == IPPROTO_ICMPV6) {
         const struct ICMPHeader *icmp = (struct ICMPHeader *)packet;
         find_and_receive_probe(net_state, remote_addr, timestamp,
                                ICMP_TIME_EXCEEDED, IPPROTO_ICMP, icmp->id,
-                               icmp->sequence, 0, NULL);
+                               icmp->sequence, 0, NULL, 0);
     }
 
 }
@@ -171,6 +173,7 @@ void handle_inner_ip4_packet(
     const struct UDPHeader *udp;
     const struct TCPHeader *tcp;
     int udp_length;
+    int tos = ip->tos;
 #ifdef IPPROTO_SCTP
     const int ip_sctp_size =
         sizeof(struct IPHeader) + sizeof(struct SCTPHeader);
@@ -185,7 +188,7 @@ void handle_inner_ip4_packet(
 
         find_and_receive_probe(net_state, remote_addr, timestamp,
                                icmp_result, IPPROTO_ICMP, icmp->id,
-                               icmp->sequence, mpls_count, mpls);
+                               icmp->sequence, mpls_count, mpls, tos);
     } else if (ip->protocol == IPPROTO_UDP) {
         if (packet_length < ip_udp_size) {
             return;
@@ -195,7 +198,7 @@ void handle_inner_ip4_packet(
         udp_length = packet_length - sizeof(struct IPHeader);
 
         handle_inner_udp_packet(net_state, remote_addr, icmp_result, AF_INET, ip, udp,
-                                udp_length, timestamp, mpls_count, mpls);
+                                udp_length, timestamp, mpls_count, mpls, tos);
     } else if (ip->protocol == IPPROTO_TCP) {
         if (packet_length < ip_tcp_size) {
             return;
@@ -205,7 +208,7 @@ void handle_inner_ip4_packet(
 
         find_and_receive_probe(net_state, remote_addr, timestamp,
                                icmp_result, IPPROTO_TCP, 0, tcp->srcport,
-                               mpls_count, mpls);
+                               mpls_count, mpls, tos);
 #ifdef IPPROTO_SCTP
     } else if (ip->protocol == IPPROTO_SCTP) {
         if (packet_length < ip_sctp_size) {
@@ -216,7 +219,7 @@ void handle_inner_ip4_packet(
 
         find_and_receive_probe(net_state, remote_addr, timestamp,
                                icmp_result, IPPROTO_SCTP, 0, sctp->srcport,
-                               mpls_count, mpls);
+                               mpls_count, mpls, tos);
 #endif
     }
 }
@@ -246,6 +249,7 @@ void handle_inner_ip6_packet(
     const struct UDPHeader *udp;
     const struct TCPHeader *tcp;
     int udp_length;
+    int tos = ((ip->version & 0x0f) << 4) | ((ip->flow[0] >> 4) & 0x0f);
 #ifdef IPPROTO_SCTP
     const int ip_sctp_size =
         sizeof(struct IPHeader) + sizeof(struct SCTPHeader);
@@ -261,7 +265,7 @@ void handle_inner_ip6_packet(
 
         find_and_receive_probe(net_state, remote_addr, timestamp,
                                icmp_result, IPPROTO_ICMP, icmp->id,
-                               icmp->sequence, mpls_count, mpls);
+                               icmp->sequence, mpls_count, mpls, tos);
     } else if (ip->protocol == IPPROTO_UDP) {
         if (packet_length < ip_udp_size) {
             return;
@@ -271,7 +275,7 @@ void handle_inner_ip6_packet(
         udp_length = packet_length - sizeof(struct IP6Header);
 
         handle_inner_udp_packet(net_state, remote_addr, icmp_result, AF_INET6, ip, udp,
-                                udp_length, timestamp, mpls_count, mpls);
+                                udp_length, timestamp, mpls_count, mpls, tos);
     } else if (ip->protocol == IPPROTO_TCP) {
         if (packet_length < ip_tcp_size) {
             return;
@@ -280,7 +284,7 @@ void handle_inner_ip6_packet(
         tcp = (struct TCPHeader *) (ip + 1);
         find_and_receive_probe(net_state, remote_addr, timestamp,
                                icmp_result, IPPROTO_TCP, 0, tcp->srcport,
-                               mpls_count, mpls);
+                               mpls_count, mpls, tos);
 #ifdef IPPROTO_SCTP
     } else if (ip->protocol == IPPROTO_SCTP) {
         if (packet_length < ip_sctp_size) {
@@ -291,7 +295,7 @@ void handle_inner_ip6_packet(
 
         find_and_receive_probe(net_state, remote_addr, timestamp,
                                icmp_result, IPPROTO_SCTP, 0, sctp->srcport,
-                               mpls_count, mpls);
+                               mpls_count, mpls, tos);
 #endif
     }
 }
@@ -422,7 +426,7 @@ void handle_received_icmp4_packet(
     if (icmp->type == ICMP_ECHOREPLY) {
         find_and_receive_probe(net_state, remote_addr, timestamp,
                                ICMP_ECHOREPLY, IPPROTO_ICMP, icmp->id,
-                               icmp->sequence, mpls_count, mpls);
+                               icmp->sequence, mpls_count, mpls, 0);
     }
 
     if (packet_length < icmp_ip_size) {
@@ -494,7 +498,7 @@ void handle_received_icmp6_packet(
     if (icmp->type == ICMP6_ECHOREPLY) {
         find_and_receive_probe(net_state, remote_addr, timestamp,
                                ICMP_ECHOREPLY, IPPROTO_ICMP, icmp->id,
-                               icmp->sequence, mpls_count, mpls);
+                               icmp->sequence, mpls_count, mpls, 0);
     }
 
     if (packet_length < icmp_ip_size) {

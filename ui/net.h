@@ -60,6 +60,8 @@ extern ip_t *net_addr(
     int at);
 extern int net_err(
     int at);
+extern int net_tos(
+    int at);
 extern struct mplslen *net_mpls(
     int at);
 extern struct mplslen *net_mplss(

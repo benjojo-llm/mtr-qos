@@ -50,7 +50,8 @@ void (
     int err,
     struct mplslen * mpls,
     ip_t * addr,
-    int round_trip_time);
+    int round_trip_time,
+    int tos);
 
 int open_command_pipe(
     struct mtr_ctl *ctl,

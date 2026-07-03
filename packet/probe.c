@@ -254,7 +254,8 @@ void respond_to_probe(
     const struct sockaddr_storage *remote_addr,
     unsigned int round_trip_us,
     int mpls_count,
-    const struct mpls_label_t *mpls)
+    const struct mpls_label_t *mpls,
+    int tos)
 {
     char ip_text[INET6_ADDRSTRLEN];
     char response[COMMAND_BUFFER_SIZE];
@@ -283,9 +284,13 @@ void respond_to_probe(
         error(EXIT_FAILURE, errno, "inet_ntop failure");
     }
 
+    if (tos == 0) {
+        tos = probe->tos_sent;
+    }
+
     snprintf(response, COMMAND_BUFFER_SIZE,
-             "%d %s %s %s round-trip-time %u",
-             probe->token, result, ip_argument, ip_text, round_trip_us);
+             "%d %s %s %s round-trip-time %u tos %d",
+             probe->token, result, ip_argument, ip_text, round_trip_us, tos);
 
 #if 0
 // This is the old code. I think the new code should do the same, but to be

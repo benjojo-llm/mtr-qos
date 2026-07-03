@@ -627,7 +627,8 @@ bool parse_reply_arguments(
     struct command_t *reply,
     ip_t * fromaddress,
     int *round_trip_time,
-    struct mplslen *mpls)
+    struct mplslen *mpls,
+    int *tos)
 {
     bool found_round_trip;
     bool found_ip;
@@ -636,6 +637,7 @@ bool parse_reply_arguments(
     int i;
 
     *round_trip_time = 0;
+    *tos = 0;
     memset(fromaddress, 0, sizeof(ip_t));
     memset(mpls, 0, sizeof(struct mplslen));
 
@@ -675,6 +677,12 @@ bool parse_reply_arguments(
         /*  MPLS labels  */
         if (!strcmp(arg_name, "mpls")) {
             parse_mpls_values(mpls, arg_value);
+        }
+
+        /*  Type of Service / DSCP value from the inner IP header  */
+        if (!strcmp(arg_name, "tos")) {
+            errno = 0;
+            *tos = strtol(arg_value, NULL, 10);
         }
     }
 
@@ -744,6 +752,7 @@ void handle_command_reply(
     int seq_num;
     int err;
     int round_trip_time;
+    int tos;
     char *reply_name;
     struct mplslen mpls;
 
@@ -786,10 +795,10 @@ void handle_command_reply(
        record the result.
      */
     if (parse_reply_arguments
-        (ctl, &reply, &fromaddress, &round_trip_time, &mpls)) {
+        (ctl, &reply, &fromaddress, &round_trip_time, &mpls, &tos)) {
 
         reply_func(ctl, seq_num, err, &mpls, (void *) &fromaddress,
-                   round_trip_time);
+                   round_trip_time, tos);
     }
 }
 

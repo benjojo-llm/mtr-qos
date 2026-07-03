@@ -83,6 +83,7 @@ const struct fields data_fields[MAXFLD] = {
     {'M', "M: Jitter Mean/Avg.", "Javg", " %4.1f", 5, &net_javg},
     {'X', "X: Worst Jitter", "Jmax", " %4.1f", 5, &net_jworst},
     {'I', "I: Interarrival Jitter", "Jint", " %4.1f", 5, &net_jinta},
+    {'Q', "Q: Type of Service (TOS/DSCP)", "ToS", " 0x%02x", 5, &net_tos},
     {'\0', NULL, NULL, NULL, 0, NULL}
 };
 

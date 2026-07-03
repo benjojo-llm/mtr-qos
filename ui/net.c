@@ -83,6 +83,7 @@ struct nethost {
     time_t seen;
     int saved[SAVED_PINGS];
     int saved_seq_offset;
+    int tos;                    /* Type of Service / DSCP from inner IP header */
     struct mplslen mpls;
     struct mplslen mplss[MAX_PATH];
 };
@@ -231,7 +232,8 @@ static void net_process_ping(
     int err,
     struct mplslen *mpls,
     ip_t * addr,
-    int totusec)
+    int totusec,
+    int tos)
 {
     int index;
     int oldavg;                 /* usedByMin */
@@ -292,6 +294,8 @@ static void net_process_ping(
         display_rawhost(ctl, index, &nh->addr, mpls);
         }
     }
+
+    nh->tos = tos;
 
     nh->jitter = totusec - nh->last;
     if (nh->jitter < 0) {
@@ -395,6 +399,13 @@ struct mplslen *net_mplss(
 {
     return & (host[at].mplss[i]);
 }
+
+int net_tos(
+    int at)
+{
+    return host[at].tos;
+}
+
 
 int net_loss(
     int at)
